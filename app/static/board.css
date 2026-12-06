@@ -1,0 +1,76 @@
+:root {
+  font: 15px/1.45 "Segoe UI", Arial, sans-serif;
+  color: #172f30; background: #ecf1ee; accent-color: #076f61;
+  --ink: #143937; --green: #086c5d; --edge: #cbd6d0; --muted: #4c6660;
+}
+* { box-sizing: border-box }
+body { margin: 0; min-width: 990px }
+[hidden] { display: none !important }
+main { max-width: 1660px; margin: auto }
+header { padding: 18px 3.2%; display: flex; align-items: center; justify-content: space-between; background: var(--ink); color: #fff }
+.brand { display: inline-flex; gap: 12px; align-items: center; color: white; text-decoration: none; font-size: 24px; font-weight: 720; letter-spacing: -.5px }
+#account { display: flex; gap: 12px; align-items: center }
+#avatar { background: #cbe8b6; color: var(--ink); border-radius: 50%; width: 30px; text-align: center; line-height: 30px }
+.spread { display: grid; grid-template-columns: 196px minmax(0,1fr); gap: 32px; padding: 32px 3.2% }
+.almanac { border-right: 1px solid var(--edge); padding: 5px 22px 0 0 }
+#stamp { display: grid; color: var(--ink) }
+#day { font-size: 76px; line-height: 1.1; font-weight: 350; letter-spacing: -5px }
+#month-year, #weekday { color: var(--muted); text-transform: capitalize }
+#calendar { display: grid; grid-template-columns: repeat(7,1fr); text-align: center; margin: 20px 0 32px; gap: 3px 0; font-size: 12px }
+#calendar > * { line-height: 22px }
+#calendar small { font-weight: 650 }
+.current { background: var(--green); color: white; border-radius: 5px }
+.stats { margin: 0 }
+.stats div { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--edge) }
+.stats dt { color: var(--muted) }
+.stats dd { margin: 0; font-size: 24px; font-weight: 600 }
+h1,h2,p { margin: 0 }
+h1 { font-size: clamp(32px,3vw,48px); line-height: 1.1; letter-spacing: -1.7px }
+.heading,.filters,.views,.actions,.pair,#quick,#pages { display: flex; gap: 10px; align-items: center }
+.heading { justify-content: space-between; margin: 0 0 24px }
+button,input,textarea,select { font: inherit }
+button,select,input,textarea { border: 1px solid var(--edge); border-radius: 6px; background: white; color: inherit; padding: 9px 12px }
+button { cursor: pointer; font-weight: 600 }
+button:hover { border-color: var(--green) }
+button:disabled { opacity: .6; cursor: default }
+:focus-visible { outline: 3px solid #d49731; outline-offset: 2px }
+.primary,#create { color: white; background: var(--green); border-color: var(--green) }
+.primary:hover,#create:hover { background: #09574c }
+header button { color: white; background: transparent; padding: 5px 11px; border-color: #6d9790 }
+#quick { max-width: 720px }
+#quick-title { flex: 1; min-width: 0 }
+.views { margin: 24px 0 16px; border-bottom: 1px solid var(--edge); gap: 18px }
+.views button { padding: 8px 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent }
+.views button[aria-pressed=true] { border-color: var(--green); color: var(--green) }
+.filters { margin-bottom: 18px }
+.filters input { flex: 1 }
+#rows:not(:empty) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px }
+.lane { min-height: 195px; padding: 12px; background: #dfe7e1; border-radius: 10px; border-top: 4px solid #7d9690 }
+.lane.in_progress { background: #eee8dc; border-top-color: #bb8b37 }
+.lane.completed { background: #deebe0; border-top-color: #558948 }
+.lane h3 { margin: 0 0 12px; font-size: 15px }
+.row { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 10px; background: #fff; padding: 14px; border: 1px solid var(--edge); border-radius: 7px; margin-bottom: 10px }
+.row input { width: 17px; height: 17px; margin: 3px 0 0; cursor: pointer }
+.row h2 { font-size: 17px; line-height: 1.25; overflow-wrap: anywhere }
+.row p { margin: 6px 0; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap }
+.row .meta { font-size: 12px; color: var(--muted); margin-top: 8px }
+.card-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 10px }
+.card-actions button { padding: 0; border: 0; font-size: 12px; color: var(--green) }
+.card-actions button:hover { text-decoration: underline }
+.completed.row h2 { text-decoration: line-through; color: var(--muted) }
+#empty,.auth,dialog { background: white; border: 1px solid var(--edge); border-radius: 12px; padding: 32px }
+#empty { text-align: center; padding: 58px 25px }
+#empty h2 { font-size: 22px }
+.auth { width: 490px; margin: 25px auto; align-self: start; padding: 38px }
+.auth h1,dialog h2 { font-size: 31px; letter-spacing: -1px }
+.muted,#empty p { color: var(--muted); margin-top: 8px }
+form label { display: grid; gap: 5px; font-weight: 600 }
+#credentials,#task-form { display: grid; gap: 16px }
+#credentials { margin: 24px 0 18px }
+.auth a { color: var(--green) }
+dialog { width: 510px; color: inherit; box-shadow: 0 20px 80px #102f3450 }
+dialog::backdrop { background: #0b353887 }
+textarea { resize: vertical }
+.pair label { flex: 1 }
+.actions,#pages { justify-content: flex-end; margin-top: 12px }
+#notice,#form-error { background: #f9e6df; color: #7e341d; padding: 10px 16px }
