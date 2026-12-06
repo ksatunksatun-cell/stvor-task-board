@@ -9,6 +9,57 @@ function localDate(d = new Date()) {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 }
 
+let chosenDate = "";
+let weekStart = monday(new Date());
+let columns = false;
+function monday(date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+  return start;
+}
+function shifted(date, days) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+function drawWeek() {
+  const format = (day, options) => day.toLocaleDateString("ru-RU", options);
+  const end = shifted(weekStart, 6);
+  const label = {day:"numeric", month:"long"};
+  el("week-title").textContent = format(weekStart, label) + " — " + format(end, {...label, year:"numeric"});
+  el("week-days").replaceChildren();
+  for (let i = 0; i < 7; i++) {
+    const day = shifted(weekStart, i), iso = localDate(day);
+    const button = node("button", "", "date-tab");
+    button.dataset.date = iso;
+    button.setAttribute("aria-label", format(day, {dateStyle:"full"}));
+    button.setAttribute("aria-pressed", String(chosenDate === iso));
+    if (iso === localDate()) button.setAttribute("aria-current", "date");
+    button.append(node("small", format(day,{weekday:"short"})), node("b", day.getDate()));
+    button.onclick = () => selectDate(iso);
+    el("week-days").append(button);
+  }
+  el("scope").textContent = chosenDate ? format(new Date(chosenDate + "T12:00:00"), label) : "Все задачи";
+  el("view-all").hidden = !chosenDate;
+}
+function selectDate(value) {
+  chosenDate = value;
+  offset = 0;
+  drawWeek();
+  refresh();
+}
+for (const [id, delta] of [["prev-week",-7],["next-week",7]]) {
+  el(id).onclick = () => {
+    weekStart = shifted(weekStart, delta);
+    if (chosenDate) selectDate(localDate(shifted(new Date(chosenDate + "T12:00:00"), delta)));
+    else drawWeek();
+  };
+}
+el("view-today").onclick = () => {
+  weekStart = monday(new Date());
+  selectDate(localDate());
+};
+el("view-all").onclick = () => selectDate("");
 function drawCalendar() {
   const d = new Date();
   el("stamp").dateTime = localDate(d);
@@ -26,6 +77,7 @@ drawCalendar();
 window.addEventListener("focus", () => {
   if (localDate() !== el("stamp").dateTime) {
     drawCalendar();
+    drawWeek();
     if (user) refresh();
   }
 });
@@ -62,6 +114,7 @@ function showAuth(path) {
   if (el("editor").open) el("editor").close();
   el("board").hidden = el("account").hidden = el("stats").hidden = true;
   el("quick").reset();
+  el("entry").hidden = false;
   el("auth").hidden = false;
   el("rows").replaceChildren();
   auth.reset();
@@ -78,11 +131,14 @@ function showAuth(path) {
 async function showBoard(profile) {
   user = profile;
   history.replaceState(null, "", "/");
+  el("entry").hidden = true;
   el("auth").hidden = true;
   el("board").hidden = el("account").hidden = el("stats").hidden = false;
   el("username").textContent = profile.username;
   el("avatar").textContent = profile.username[0].toUpperCase();
-  setView(false);
+  chosenDate = "";
+  weekStart = monday(new Date());
+  drawWeek();
   offset = 0;
   for (const id of ["search","status-filter","priority-filter"]) el(id).value = "";
   await refresh();
@@ -131,9 +187,22 @@ function row(task) {
   const info = node("div", "", "info");
   info.append(node("h2", task.title));
   if (task.description) info.append(node("p", task.description));
-  const labels = [statuses[task.status], priorities[task.priority] + " приоритет"];
-  if (task.due_date) labels.push("До " + task.due_date.split("-").reverse().join("."));
-  info.append(node("div", labels.join(" · "), "meta"));
+  const priority = node("span", priorities[task.priority], "priority " + task.priority);
+  const date = node("time", task.due_date ? task.due_date.split("-").reverse().join(".") : "Без срока", "due");
+  if (task.due_date) date.dateTime = task.due_date;
+  const status = document.createElement("select");
+  status.className = "status";
+  status.setAttribute("aria-label", "Статус: " + task.title);
+  for (const [value, label] of Object.entries(statuses)) status.add(new Option(label,value));
+  status.value = task.status;
+  status.onchange = async () => {
+    status.disabled = true;
+    try {
+      await api("/tasks/" + task.id, "PATCH", {status:status.value});
+      await refresh();
+    } catch (e) { status.value = task.status; message(e.message); }
+    finally { status.disabled = false; }
+  };
   const edit = node("button", "Изменить"), remove = node("button", "Удалить");
   edit.onclick = () => openEditor(task);
   remove.onclick = async () => {
@@ -143,8 +212,10 @@ function row(task) {
     catch (e) { message(e.message); remove.disabled = false; }
   };
   const actions = node("div", "", "card-actions");
-  actions.append(edit, remove);
-  item.append(check, info, actions);
+  const copy = node("button", "Дублировать");
+  copy.onclick = () => openEditor(task, true);
+  actions.append(edit, copy, remove);
+  item.append(check, info, status, priority, date, actions);
   return item;
 }
 
@@ -152,6 +223,10 @@ function renderBoard(tasks) {
   const board = el("rows");
   board.replaceChildren();
   if (!tasks.length) return;
+  if (!columns) {
+    board.replaceChildren(...tasks.map(row));
+    return;
+  }
   const lanes = new Map();
   for (const [status, title] of Object.entries(statuses)) {
     const lane = node("section", "", "lane " + status);
@@ -167,7 +242,7 @@ async function refresh(stats = true) {
   if (!user) return;
   const current = ++version;
   const query = new URLSearchParams({limit, offset});
-  if (todayView()) query.set("due_date", localDate());
+  if (chosenDate) query.set("due_date", chosenDate);
   const search = el("search").value.trim();
   if (search) query.set("search", search);
   for (const name of ["status","priority"]) {
@@ -187,7 +262,7 @@ async function refresh(stats = true) {
     renderBoard(page.items);
     el("empty").hidden = page.items.length > 0;
     const filtered = query.has("search") || query.has("status") || query.has("priority");
-    el("empty-title").textContent = filtered ? "Задачи не найдены" : todayView() ? "На сегодня задач нет" : "Список пока пуст";
+    el("empty-title").textContent = filtered ? "Задачи не найдены" : chosenDate ? "На этот день задач нет" : "Список пока пуст";
     el("empty-text").textContent = filtered ? "Попробуйте изменить поиск или фильтры." : "Введите название в строке выше и нажмите Enter.";
     el("pages").hidden = page.total <= limit;
     el("page").textContent = (offset + 1) + "–" + Math.min(offset + limit, page.total) + " из " + page.total;
@@ -196,19 +271,18 @@ async function refresh(stats = true) {
   } catch (e) { if (current === version) message(e.message); }
 }
 
-function todayView() { return el("view-today").getAttribute("aria-pressed") === "true"; }
-function setView(today) {
-  el("view-all").setAttribute("aria-pressed", String(!today));
-  el("view-today").setAttribute("aria-pressed", String(today));
-  offset = 0;
-}
-for (const id of ["view-all", "view-today"]) el(id).onclick = () => {
-  setView(id === "view-today");
-  refresh(false);
+for (const id of ["ledger","kanban"]) el(id).onclick = () => {
+  columns = id === "kanban";
+  el("rows").classList.toggle("columns", columns);
+  el("ledger").setAttribute("aria-pressed", String(!columns));
+  el("kanban").setAttribute("aria-pressed", String(columns));
+  refresh();
 };
 
 function showNewTask(date) {
-  setView(todayView() && date === localDate());
+  if (chosenDate !== date) chosenDate = "";
+  drawWeek();
+  offset = 0;
   for (const id of ["search","status-filter","priority-filter"]) el(id).value = "";
 }
 el("quick").onsubmit = async event => {
@@ -217,7 +291,7 @@ el("quick").onsubmit = async event => {
   const title = input.value.trim();
   if (!title) { message("Введите название задачи."); input.focus(); return; }
   if (input.disabled) return;
-  const date = todayView() ? localDate() : null;
+  const date = chosenDate || null;
   const submit = el("quick").querySelector("button");
   input.disabled = submit.disabled = true;
   try {
@@ -237,14 +311,18 @@ for (const id of ["status-filter","priority-filter"]) el(id).onchange = () => { 
 el("prev").onclick = () => { offset -= limit; refresh(false); };
 el("next").onclick = () => { offset += limit; refresh(false); };
 
-function openEditor(task = null) {
-  editing = task;
+function openEditor(task = null, copy = false) {
+  editing = copy ? null : task;
   form.reset();
   for (const name of ["title","description","status","priority","due_date"]) {
     form.elements[name].value = task?.[name] ?? ({status:"pending", priority:"medium"}[name] || "");
   }
   el("dialog-title").textContent = task ? "Изменить задачу" : "Новая задача";
-  if (!task && todayView()) form.elements.due_date.value = localDate();
+  if (!task) form.elements.due_date.value = chosenDate;
+  if (copy) {
+    form.elements.status.value = "pending";
+    el("dialog-title").textContent = "Копия задачи";
+  }
   message("", el("form-error"));
   el("editor").showModal();
   form.elements.title.focus();
